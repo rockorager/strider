@@ -398,6 +398,49 @@ mod tests {
         let _ = std::fs::remove_dir_all(&home);
     }
 
+    // A folder's name is in the accent, and on the cursor's row in the cursor's color: moving
+    // the cursor, with the list's Down or the keymap's j, draws the rows again, so the row it
+    // left goes back to the accent.
+    #[test]
+    fn rows_follow_the_cursor_in_color() {
+        let home = scenes::fixture("cursor-color");
+        let (app, state) = app_in(
+            home.join("work"),
+            home.clone(),
+            Config::default(),
+            Zone::utc(),
+            false,
+            None,
+        )
+        .unwrap();
+        let window = state.window;
+        let mut h = app.headless(state).unwrap();
+        h.settle().unwrap();
+        let color = |h: &mut keywork::app::Headless<Strider>, name: &str| {
+            let query = keywork::app::tooling::NodeQuery::role_label(keywork::Role::ListItem, name);
+            let row = h.query(window, &query).unwrap()[0].id;
+            let tree = h.tree(window).unwrap();
+            let text = tree.children(row).unwrap().nth(2).unwrap();
+            tree.visual(text).unwrap().color
+        };
+        assert_eq!(h.state().cur().name(0), b"assets");
+        let (cursor, accent) = (color(&mut h, "assets"), color(&mut h, "src"));
+        assert_ne!(cursor, accent);
+
+        h.key(window, Keysym::DOWN, Modifiers::NONE).unwrap();
+        h.settle().unwrap();
+        assert_eq!(h.state().cur().name(1), b"docs");
+        assert_eq!(color(&mut h, "assets"), accent, "the row the cursor left");
+        assert_eq!(color(&mut h, "docs"), cursor, "the row the cursor is on");
+        h.key(window, Keysym::from_char('j'), Modifiers::NONE)
+            .unwrap();
+        h.settle().unwrap();
+        assert_eq!(h.state().cur().name(2), b"src");
+        assert_eq!(color(&mut h, "docs"), accent, "the row j left");
+        assert_eq!(color(&mut h, "src"), cursor, "the row j moved to");
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
     // Folders are read on a worker and watched: a file made in the folder shown appears once
     // the watcher's batch is in, with the cursor kept on its entry; back in a folder left, the
     // cursor is where it was.

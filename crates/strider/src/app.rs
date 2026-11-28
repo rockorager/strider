@@ -972,9 +972,8 @@ pub fn move_cursor(s: &mut Strider, tx: &mut Txn<'_, Strider>, pos: usize) -> Re
     }
     s.cur_mut().cursor = pos;
     reload_preview(s, tx)?;
-    if s.visual() {
-        widgets::set_row_count(tx, s.ui.lists[Col::Current as usize], s.cur().len())?;
-    }
+    // A row's colors follow the cursor, and a visual range's marks follow it too.
+    widgets::refresh_rows(tx, s.ui.lists[Col::Current as usize])?;
     draw_cursor(s, tx, Col::Current)?;
     draw_preview(s, tx)?;
     draw_header(s, tx)?;
